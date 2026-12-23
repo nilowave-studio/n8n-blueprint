@@ -1,0 +1,19 @@
+name: keepalive
+
+# Render's free tier sleeps after ~15 minutes idle, which stops n8n's own
+# 07:00 schedule from firing. This ping keeps the service awake.
+# Note: GitHub delays cron runs under load (often 5-15 min) and disables
+# schedules after 60 days without repo activity - re-commit once a month.
+
+on:
+  schedule:
+      - cron: "*/10 * * * *"
+        workflow_dispatch:
+
+        jobs:
+          ping:
+              runs-on: ubuntu-latest
+                  steps:
+                    - name: Ping n8n health endpoint
+                              run: |
+                                curl -fsS --max-time 25 https://n8n-service-v1-hqvp.onrender.com/healthz
