@@ -2,6 +2,8 @@ name: keepalive
 
 # Render free tier sleeps after ~15 minutes idle, which stops n8n's own
 # 07:00 schedule from firing. This ping keeps the service awake.
+# A sleeping service answers 503 while it boots, so curl -f would fail the job
+# even though the request did wake it - hence the retry loop.
 # Note: GitHub delays cron runs under load (often 5-15 min) and disables
 # schedules after 60 days without repo activity - re-commit once a month.
 
@@ -16,4 +18,11 @@ jobs:
     steps:
       - name: Ping n8n health endpoint
         run: |
-          curl -fsS --max-time 25 https://n8n-service-v1-hqvp.onrender.com/healthz
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -s -o /tmp/health -w '%{http_code}' --max-time 45 https://n8n-service-v1-hqvp.onrender.com/healthz || echo 000)
+            echo "attempt $i: HTTP $code"
+            if [ "$code" = "200" ]; then cat /tmp/health; echo; exit 0; fi
+            sleep 20
+          done
+          echo "service did not answer 200 after 6 attempts"
+          exit 1
